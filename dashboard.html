@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Earnify Dashboard</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Poppins',sans-serif;}
+body{background:#0b1120;color:white;}
+header{background:#10182f;color:#00ff88;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;}
+.logo{display:flex;align-items:center;font-size:20px;font-weight:bold;gap:8px;}
+.logo img{width:38px;height:38px;border-radius:10px;}
+.menu-icon{font-size:26px;cursor:pointer;}
+.side-menu{position:fixed;top:0;left:-260px;width:260px;height:100%;background:#10182f;transition:0.3s;padding-top:60px;z-index:100;}
+.side-menu.open{left:0;}
+.side-menu a{display:block;padding:12px 20px;color:#ccc;text-decoration:none;border-bottom:1px solid #1c2644;}
+.side-menu a:hover{color:#00ff88;}
+.content{padding:20px;}
+.section{display:none;}
+.active{display:block;}
+.card{background:linear-gradient(145deg,#10182f,#0d1428);border-radius:12px;padding:15px;margin-bottom:15px;box-shadow:0 0 15px rgba(0,255,136,0.15);}
+.card h3{color:#00ff88;margin-bottom:6px;}
+.value{font-size:22px;font-weight:bold;}
+.bottom-nav{position:fixed;bottom:0;width:100%;background:#10182f;display:flex;justify-content:space-around;padding:8px 0;border-top:1px solid #1c2644;}
+.bottom-nav button{background:none;border:none;color:#ccc;font-size:14px;display:flex;flex-direction:column;align-items:center;}
+.bottom-nav button.active{color:#00ff88;}
+.bottom-nav i{font-size:20px;margin-bottom:4px;}
+.task{background:#141b33;padding:10px;margin-bottom:8px;border-radius:10px;display:flex;flex-direction:column;align-items:flex-start;}
+input,button,select{width:100%;padding:10px;margin:8px 0;border:none;border-radius:8px;}
+input{background:#141b33;color:white;}
+button.submit{background:#00ff88;color:white;font-weight:bold;cursor:pointer;box-shadow:0 0 10px rgba(0,255,136,0.3);}
+.deposit-card,.withdraw-card{background:linear-gradient(145deg,#1a2033,#10182f);border-radius:15px;padding:20px;box-shadow:0 0 20px rgba(0,255,136,0.2);margin-bottom:20px;}
+.deposit-card input,.withdraw-card input{background:#141b33;color:white;border-radius:8px;padding:12px;border:none;font-weight:bold;}
+.deposit-card button,.withdraw-card button{background:#00ff88;border:none;color:white;padding:12px;border-radius:8px;cursor:pointer;font-weight:bold;box-shadow:0 0 10px rgba(0,255,136,0.3);}
+#questionContainer{margin-top:10px;}
+#questionText{font-weight:bold;margin-bottom:8px;}
+#taskStatus{color:#00ff6a;font-weight:bold;margin-top:8px;}
+#screenshotPreview img{width:80px;margin:5px;border-radius:8px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <img src="EarnifyLogo.png" alt="Earnify Logo">
+    Earnify
+  </div>
+  <div class="menu-icon" onclick="toggleMenu()">☰</div>
+</header>
+
+<div class="side-menu" id="menu">
+  <a href="#" onclick="openSection('home')">🏠 Home</a>
+  <a href="#" onclick="openSection('tasks')">🧩 Tasks</a>
+  <a href="#" onclick="openSection('deposit')">💳 Deposit</a>
+  <a href="#" onclick="openSection('withdraw')">💸 Withdraw</a>
+  <a href="#" onclick="openSection('history')">📜 History</a>
+  <a href="#" onclick="openSection('refer')">👥 Refer</a>
+  <a href="#" onclick="openSection('support')">🆘 Support</a>
+  <a href="#" onclick="logout()">🚪 Logout</a> <!-- ✅ Added logout option -->
+</div>
+
+<div class="content">
+  <div id="home" class="section active">
+    <div class="card"><h3>Current Balance</h3><div class="value" id="balance">$0</div></div>
+    <div class="card"><h3>Yesterday Earning</h3><div class="value" id="yesterday">$0.00</div></div>
+    <div class="card"><h3>Total Earning</h3><div class="value" id="total">$0.00</div></div>
+    <div class="card"><h3>Refer Earning</h3><div class="value">$0.00</div></div>
+  </div>
+
+  <div id="tasks" class="section">
+    <h2>Daily Verification</h2>
+    <div class="task">
+      <div id="questionContainer">
+        <div id="questionText"></div>
+        <input type="text" id="userAnswer" placeholder="Type your answer here">
+        <button class="submit" onclick="checkAnswer()">Submit Answer</button>
+      </div>
+      <div id="taskStatus"></div>
+    </div>
+  </div>
+
+  <div id="deposit" class="section">
+    <h2>Deposit Funds</h2>
+    <p>Minimum deposit: <b>$10</b></p>
+    <div class="deposit-card">
+      <select id="depNetwork" onchange="updateAddressQR()">
+        <option value="TRC20">TRC20</option>
+        <option value="BEP20">BEP20</option>
+      </select>
+      <div style="display:flex;margin-bottom:10px;">
+        <input type="text" id="depAddress" readonly>
+        <button onclick="copyAddress()">Copy</button>
+      </div>
+      <input type="number" id="depAmount" placeholder="Enter amount ($)">
+      <button class="submit" onclick="deposit()">Submit Deposit</button>
+      <div style="text-align:center;margin-top:15px;">
+        <img id="depQRCode" alt="QR Code" style="border-radius:12px;width:150px;height:150px;">
+      </div>
+    </div>
+  </div>
+
+  <div id="withdraw" class="section">
+    <h2>Withdraw Funds</h2>
+    <p>Minimum withdraw: <b>$20</b></p>
+    <div class="withdraw-card">
+      <select id="withNetwork">
+        <option value="TRC20">TRC20</option>
+        <option value="BEP20">BEP20</option>
+      </select>
+      <input type="number" id="withAmount" placeholder="Enter amount ($)">
+      <input type="text" id="userWallet" placeholder="Your Wallet Address">
+      <button class="submit" onclick="withdraw()">Submit Withdraw</button>
+    </div>
+  </div>
+
+  <div id="history" class="section">
+    <h2>Transaction History</h2>
+    <ul id="historyList"></ul>
+  </div>
+
+  <div id="refer" class="section">
+    <h2>Your Referral Link</h2>
+    <p>https://earnify.app/invite123</p>
+  </div>
+
+  <div id="support" class="section">
+    <h2>Support</h2>
+    <p>Contact us at: <b>earnifylearn@gmail.com</b></p>
+  </div>
+</div>
+
+<div class="bottom-nav">
+  <button id="btn-home" class="active" onclick="openSection('home')"><i class="fas fa-home"></i>Home</button>
+  <button id="btn-tasks" onclick="openSection('tasks')"><i class="fas fa-list"></i>Tasks</button>
+  <button id="btn-deposit" onclick="openSection('deposit')"><i class="fas fa-credit-card"></i>Deposit</button>
+  <button id="btn-history" onclick="openSection('history')"><i class="fas fa-clock"></i>History</button>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://xclclujuikmyvmowfcyf.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhjbGNsdWp1aWtteXZtb3dmY3lmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA1NTEzMDAsImV4cCI6MjA3NjEyNzMwMH0.38LkvSQzV85jnMPFaMPAHa3QSIYpB3JDDIx0EdtpeKo';
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const userId = localStorage.getItem('user_id');
+
+let balance = 0, totalEarning = 0;
+const addresses={ TRC20:"TPxvFMfESDKV13UCHKZZZ7s43ni9Gr6jwZ", BEP20:"0x00b9c4c493ed0fae4053e0b00be8d7668ca29b64" };
+const questions=[
+  {q:"What color is the sky on a clear day?",a:"blue"},
+  {q:"How many legs does a spider have?",a:"8"},
+  {q:"What is 2 + 2?",a:"4"},
+  {q:"Which fruit is yellow and long?",a:"banana"},
+  {q:"What is the color of grass?",a:"green"}
+];
+
+function toggleMenu(){ document.getElementById("menu").classList.toggle("open"); }
+function openSection(id){
+  document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  document.querySelectorAll(".bottom-nav button").forEach(b=>b.classList.remove("active"));
+  const btn=document.querySelector(`#btn-${id}`);
+  if(btn) btn.classList.add("active");
+  document.getElementById("menu").classList.remove("open");
+  if(id==="history") loadHistory();
+}
+
+async function loadUserData(){
+  const { data, error } = await supabase.from('users').select('balance,total_earning').eq('id', userId).single();
+  if(error){ console.error(error); return; }
+  balance=data.balance; totalEarning=data.total_earning; updateValues();
+}
+
+async function deposit(){
+  const amt=parseFloat(document.getElementById("depAmount").value);
+  const network=document.getElementById("depNetwork").value;
+  const address=document.getElementById("depAddress").value;
+  if(isNaN(amt)||amt<10){ alert("Minimum deposit $10"); return; }
+  const { error } = await supabase.from('transactions').insert([{user_id:userId,type:'deposit',amount:amt,details:`Network: ${network}, Address: ${address}`}]);
+  if(error){alert("Deposit failed!");return;}
+  alert(`Deposit of $${amt} submitted successfully!`);
+  await loadUserData();
+}
+
+async function withdraw(){
+  const amt=parseFloat(document.getElementById("withAmount").value);
+  const network=document.getElementById("withNetwork").value;
+  const userAddr=document.getElementById("userWallet").value.trim();
+  if(isNaN(amt)||amt<20){alert("Minimum withdraw $20");return;}
+  if(amt>balance){alert("Insufficient balance");return;}
+  if(!userAddr){alert("Enter wallet address");return;}
+  const { error } = await supabase.from('transactions').insert([{user_id:userId,type:'withdraw',amount:amt,details:`Network: ${network}, Wallet: ${userAddr}`}]);
+  if(error){alert("Withdraw failed!");return;}
+  alert(`Withdraw request of $${amt} submitted!`);
+  await loadUserData();
+}
+
+async function loadHistory(){
+  const { data, error } = await supabase.from('transactions').select('type,amount,details,created_at').eq('user_id',userId).order('created_at',{ascending:false});
+  const list=document.getElementById("historyList"); list.innerHTML="";
+  if(error){list.innerHTML="<li>Error loading history</li>";return;}
+  data.forEach(tx=>{const li=document.createElement("li");li.textContent=`${tx.type.toUpperCase()} $${tx.amount} — ${tx.details}`;list.appendChild(li);});
+}
+
+function updateAddressQR(){
+  const network=document.getElementById("depNetwork").value;
+  document.getElementById("depAddress").value=addresses[network];
+  document.getElementById("depQRCode").src=`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${addresses[network]}`;
+}
+
+function updateValues(){
+  document.getElementById("balance").innerText=`$${balance.toFixed(2)}`;
+  document.getElementById("total").innerText=`$${totalEarning.toFixed(2)}`;
+  document.getElementById("yesterday").innerText=`$${(balance*0.025).toFixed(2)}`;
+}
+
+function loadQuestion(){
+  const i=Math.floor(Math.random()*questions.length);
+  document.getElementById("questionText").innerText=questions[i].q;
+}
+
+function logout(){
+  localStorage.clear();
+  alert("You have been logged out!");
+  window.location.href="register.html";
+}
+
+document.addEventListener("DOMContentLoaded",()=>{
+  updateAddressQR();loadQuestion();loadUserData();
+});
+</script>
+
+</body>
+</html><

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auth | Neon Blue Login & Register</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Poppins', sans-serif;
+      background: radial-gradient(circle at top, #001a33 0%, #000 85%);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+    .container {
+      background: rgba(0, 0, 0, 0.85);
+      border: 1px solid #00ffff;
+      box-shadow: 0 0 25px #00ffff;
+      border-radius: 15px;
+      padding: 30px;
+      width: 360px;
+      text-align: center;
+      transition: 0.3s;
+    }
+    h2 {
+      color: #00ffff;
+      margin-bottom: 20px;
+      font-size: 28px;
+      text-shadow: 0 0 10px #00ffff;
+    }
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border: none;
+      border-radius: 8px;
+      background: #111;
+      color: #00ffff;
+      font-size: 15px;
+      outline: none;
+      box-shadow: inset 0 0 8px #00ffff;
+    }
+    button {
+      width: 100%;
+      padding: 10px;
+      background: #00ffff;
+      border: none;
+      color: #000;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 10px;
+      transition: 0.3s;
+    }
+    button:hover {
+      background: #0099ff;
+      box-shadow: 0 0 15px #0099ff;
+    }
+    .toggle {
+      margin-top: 15px;
+      color: #00ffff;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .hidden { display: none; }
+    .message {
+      margin: 10px 0;
+      font-size: 14px;
+    }
+    .success { color: #00ff88; }
+    .error { color: #ff4444; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2 id="form-title">Register</h2>
+    <div id="message" class="message"></div>
+
+    <!-- Registration Form -->
+    <form id="register-form">
+      <input type="text" id="fullname" placeholder="Full Name" required />
+      <input type="text" id="username" placeholder="Username" required />
+      <input type="email" id="reg-email" placeholder="Email" required />
+      <input type="password" id="reg-password" placeholder="Password" required />
+      <input type="password" id="confirm-password" placeholder="Confirm Password" required />
+      <input type="text" id="referral" placeholder="Referral Code (optional)" />
+      <button type="submit">Create Account</button>
+      <div class="toggle" id="to-login">Already have an account? Login</div>
+    </form>
+
+    <!-- Login Form -->
+    <form id="login-form" class="hidden">
+      <input type="text" id="login-username" placeholder="Username" required />
+      <input type="email" id="login-email" placeholder="Email" required />
+      <input type="password" id="login-password" placeholder="Password" required />
+      <button type="submit">Login</button>
+      <div class="toggle" id="to-register">Don't have an account? Register</div>
+    </form>
+  </div>
+
+  <script>
+    // ----- CONFIG: Supabase project ref and anon key (from you)
+    const SUPABASE_URL = 'https://xclclujuikmyvmowfcyf.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhjbGNsdWp1aWtteXZtb3dmY3lmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA1NTEzMDAsImV4cCI6MjA3NjEyNzMwMH0.38LkvSQzV85jnMPFaMPAHa3QSIYpB3JDDIx0EdtpeKo';
+    const { createClient } = window.supabase;
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // DOM
+    const registerForm = document.getElementById('register-form');
+    const loginForm = document.getElementById('login-form');
+    const messageDiv = document.getElementById('message');
+    const formTitle = document.getElementById('form-title');
+    document.getElementById('to-login').addEventListener('click', () => toggleForms(true));
+    document.getElementById('to-register').addEventListener('click', () => toggleForms(false));
+
+    function toggleForms(showLogin) {
+      if (showLogin) {
+        registerForm.classList.add('hidden');
+        loginForm.classList.remove('hidden');
+        formTitle.textContent = 'Login';
+      } else {
+        loginForm.classList.add('hidden');
+        registerForm.classList.remove('hidden');
+        formTitle.textContent = 'Register';
+      }
+      showMessage('');
+    }
+    function showMessage(text, type = '') {
+      messageDiv.textContent = text;
+      messageDiv.className = type ? `message ${type}` : 'message';
+    }
+
+    // Ensure profiles row exists (upsert) after user is signed in
+    async function ensureProfile(user, extra = {}) {
+      if (!user || !user.id) return;
+      const payload = {
+        id: user.id,
+        username: extra.username || user.user_metadata?.username || extra.username || null,
+        full_name: extra.full_name || user.user_metadata?.fullName || null,
+        email: user.email || null,
+        avatar_url: null
+      };
+      const { data, error } = await supabase.from('profiles').upsert(payload, { onConflict: 'id' });
+      if (error) console.warn('ensureProfile error:', error);
+      return data;
+    }
+
+    // Insert a simple referral record (referrer_username stored as string)
+    async function recordReferral(newUserId, referralCode) {
+      if (!referralCode) return;
+      try {
+        await supabase.from('referrals').insert({
+          user_id: newUserId,
+          referral_code: referralCode,
+          created_at: new Date().toISOString()
+        });
+      } catch (err) {
+        console.warn('referral insert err:', err);
+      }
+    }
+
+    // Signup handler
+    registerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fullName = document.getElementById('fullname').value.trim();
+      const username = document.getElementById('username').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value;
+      const confirmPassword = document.getElementById('confirm-password').value;
+      const referral = document.getElementById('referral').value.trim();
+
+      if (!fullName || !username || !email || !password) return showMessage('Please fill all required fields', 'error');
+      if (password !== confirmPassword) return showMessage('Passwords do not match!', 'error');
+
+      showMessage('Creating account...');
+
+      // sign up
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          // metadata saved in auth.user.user_metadata (useful)
+          data: { fullName, username, referral }
+        }
+      });
+
+      if (error) {
+        showMessage(error.message || 'Signup failed', 'error');
+        return;
+      }
+
+      // In many Supabase setups email confirmation is needed.
+      // If the user record is returned immediately, we still upsert profiles on sign-in event below.
+      showMessage('✅ Registered — check your email for a verification link.', 'success');
+
+      // If you want to create a profile immediately (before email confirm),
+      // you would need to use a service key on server-side (not safe on client).
+      // So we'll wait for the auth state change (SIGNED_IN) to upsert profile.
+    });
+
+    // Login handler
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('login-username').value.trim();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+
+      if (!username || !email || !password) return showMessage('Please fill all fields.', 'error');
+
+      showMessage('Signing in...');
+
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+      if (error) {
+        showMessage(error.message || 'Login failed', 'error');
+        return;
+      }
+
+      // data.session / data.user may be present
+      const session = data.session;
+      const user = data.user || session?.user;
+
+      // Check email verification (best-effort)
+      const verified = user?.email_confirmed_at || user?.confirmation_sent_at;
+      if (!verified) {
+        // Not all Supabase versions expose email_confirmed_at to client; still show notice
+        showMessage('Signed in — please verify your email if not already verified.', 'success');
+      } else {
+        showMessage(`✅ Welcome back, ${username}!`, 'success');
+      }
+
+      // Create profile row if missing
+      await ensureProfile(user, { username, full_name: null });
+
+      // Redirect to dashboard or update UI
+      // window.location.href = '/dashboard.html';
+    });
+
+    // Listen for auth state changes to create profile on SIGNED_IN event
+    supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'SIGNED_IN') {
+        const user = session?.user;
+        // Pull metadata values that might have been set earlier
+        const metadata = user?.user_metadata || {};
+        const username = metadata.username || document.getElementById('username')?.value?.trim() || null;
+        const fullName = metadata.fullName || document.getElementById('fullname')?.value?.trim() || null;
+
+        // upsert profile
+        await ensureProfile(user, { username, full_name: fullName });
+
+        // if signup just happened and referral field exists, insert referral record
+        // NOTE: this is a simple implementation storing referral code text.
+        const referralField = document.getElementById('referral');
+        if (referralField && referralField.value.trim()) {
+          await recordReferral(user.id, referralField.value.trim());
+        }
+
+        showMessage('Signed in. Profile ready.', 'success');
+        // optional redirect:
+        // window.location.href = '/dashboard.html';
+      }
+
+      if (event === 'SIGNED_OUT') {
+        showMessage('Signed out.', 'success');
+      }
+    });
+
+    // On page load, optionally check existing session
+    (async function checkSession() {
+      const { data } = await supabase.auth.getSession();
+      if (data?.session) {
+        const user = data.session.user;
+        await ensureProfile(user);
+      }
+    })();
+  </script>
+</body>
+</html>
